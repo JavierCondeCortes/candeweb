@@ -816,6 +816,36 @@ test('gestiona acceso, permisos, versiones privadas, descargas y caducidad de se
     );
     assert.equal(restoredAccount.status, 200);
     assert.equal(restoredAccount.data.user.active, true);
+    const manualReset = await jsonRequest(
+      baseUrl,
+      `/api/access/users/${managedUser.id}/password-reset`,
+      {
+        method: 'POST',
+        cookie: adminCookie,
+        csrf: adminCsrf,
+        body: {},
+      },
+    );
+    assert.equal(manualReset.status, 201);
+    assert.ok(manualReset.data.reset.path.startsWith('/restablecer-contrasena?token='));
+    const manualToken = new URL(manualReset.data.reset.path, baseUrl).searchParams.get('token');
+    const manualVerified = await jsonRequest(
+      baseUrl,
+      `/api/access/password/verify?token=${encodeURIComponent(manualToken)}`,
+    );
+    assert.equal(manualVerified.status, 200);
+    const protectedManualReset = await jsonRequest(
+      baseUrl,
+      `/api/access/users/${adminId}/password-reset`,
+      {
+        method: 'POST',
+        cookie: adminCookie,
+        csrf: adminCsrf,
+        body: {},
+      },
+    );
+    assert.equal(protectedManualReset.status, 422);
+    assert.equal(protectedManualReset.data.error.code, 'ADMIN_PROTECTED');
     const protectedAdministrator = await jsonRequest(baseUrl, `/api/access/users/${adminId}`, {
       method: 'DELETE',
       cookie: adminCookie,

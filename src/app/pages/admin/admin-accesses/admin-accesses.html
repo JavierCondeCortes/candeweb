@@ -35,6 +35,39 @@
   </section>
 }
 
+@if (passwordReset(); as reset) {
+  <section class="admin-invitation-result" aria-labelledby="access-reset-title">
+    <div>
+      <p class="admin-eyebrow">{{ 'admin.accesses.resetReady' | translate }}</p>
+      <h2 id="access-reset-title">{{ reset.email }}</h2>
+      <p>{{ 'admin.accesses.resetHelp' | translate }}</p>
+    </div>
+    <label>
+      <span>{{ 'admin.accesses.resetLink' | translate }}</span>
+      <input [value]="passwordResetUrl()" readonly />
+    </label>
+    <div class="admin-row-actions">
+      <button type="button" (click)="copyPasswordReset()">
+        {{ (copied() ? 'admin.accesses.copied' : 'admin.accesses.copy') | translate }}
+      </button>
+      <button type="button" (click)="passwordReset.set(null); passwordResetDelivery.set(null)">
+        {{ 'admin.accesses.close' | translate }}
+      </button>
+    </div>
+  </section>
+}
+
+@if (passwordResetDelivery(); as delivery) {
+  <p
+    class="admin-alert"
+    [class.is-success]="delivery.status === 'sent'"
+    [class.is-error]="delivery.status === 'failed'"
+    role="status"
+  >
+    {{ 'admin.accesses.delivery.' + delivery.status | translate }}
+  </p>
+}
+
 @if (emailDelivery(); as delivery) {
   <p
     class="admin-alert"
@@ -147,6 +180,15 @@
                 {{ 'admin.accesses.setupUpload' | translate }}
               </button>
             </div>
+            @if (user.role === 'user') {
+              <button
+                type="button"
+                [disabled]="busyId() === user.id || !user.active"
+                (click)="resetPassword(user)"
+              >
+                {{ 'admin.accesses.resetPassword' | translate }}
+              </button>
+            }
             <div class="admin-row-actions">
               <button
                 type="button"
