@@ -30,6 +30,8 @@ export class AdminAccesses implements OnInit {
   readonly invitation = signal<SetupInvitation | null>(null);
   readonly emailDelivery = signal<EmailDelivery | null>(null);
   readonly copied = signal(false);
+  readonly passwordReset = signal<{ email: string; path: string; expiresAt: string } | null>(null);
+  readonly passwordResetDelivery = signal<EmailDelivery | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -92,6 +94,36 @@ export class AdminAccesses implements OnInit {
       canAccessSetups: true,
       canUploadSetups: !user.canUploadSetups,
     });
+  }
+
+  resetPassword(user: ManagedSetupAccount): void {
+    this.run(user.id, () =>
+      this.api.createPasswordReset(user.id).subscribe({
+        next: ({ reset, emailDelivery }) => {
+          this.passwordReset.set(reset);
+          this.passwordResetDelivery.set(emailDelivery);
+          this.invitation.set(null);
+          this.emailDelivery.set(null);
+          this.copied.set(false);
+          this.busyId.set('');
+        },
+        error: (error) => this.fail(error),
+      }),
+    );
+  }
+
+  passwordResetUrl(): string {
+    const path = this.passwordReset()?.path;
+    return path ? `${window.location.origin}${path}` : '';
+  }
+
+  async copyPasswordReset(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.passwordResetUrl());
+      this.copied.set(true);
+    } catch {
+      this.errorMessage.set(this.i18n.translate('admin.accesses.copyFailed'));
+    }
   }
 
   async setActive(user: ManagedSetupAccount, active: boolean): Promise<void> {

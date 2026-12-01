@@ -471,36 +471,43 @@ async function requestPasswordReset(context) {
     .prepare('SELECT id, email, display_name FROM admin_profiles WHERE email = ? AND active = 1')
     .get(email);
   if (account) {
-    const token = randomBytes(32).toString('base64url');
-    const timestamp = new Date().toISOString();
-    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS).toISOString();
-    db.prepare('DELETE FROM password_reset_tokens WHERE admin_id = ? OR expires_at <= ?').run(
-      account.id,
-      timestamp,
-    );
-    db.prepare(
-      `INSERT INTO password_reset_tokens (id, admin_id, token_hash, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
-    ).run(randomUUID(), account.id, hashToken(token), expiresAt, timestamp);
-    const settings = db.prepare('SELECT contact_email FROM site_settings WHERE id = 1').get();
-    const delivery = await sendPasswordResetEmail({
-      emailService: context.emailService,
-      to: account.email,
-      displayName: account.display_name,
-      resetPath: `/restablecer-contrasena?token=${encodeURIComponent(token)}`,
-      expiresAt,
-      publicAppUrl: context.publicAppUrl,
-      supportEmail: settings?.contact_email,
-    });
-    recordAudit(
-      db,
-      account.id,
-      `access.password_reset_email_${delivery.status}`,
-      'account',
-      account.id,
-    );
+    await issuePasswordReset(context, account);
   }
   return sendJson(response, 202, { requested: true });
+}
+
+async function issuePasswordReset(context, account) {
+  const { db } = context;
+  const token = randomBytes(32).toString('base64url');
+  const timestamp = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS).toISOString();
+  db.prepare('DELETE FROM password_reset_tokens WHERE admin_id = ? OR expires_at <= ?').run(
+    account.id,
+    timestamp,
+  );
+  db.prepare(
+    `INSERT INTO password_reset_tokens (id, admin_id, token_hash, expires_at, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(randomUUID(), account.id, hashToken(token), expiresAt, timestamp);
+  const settings = db.prepare('SELECT contact_email FROM site_settings WHERE id = 1').get();
+  const resetPath = `/restablecer-contrasena?token=${encodeURIComponent(token)}`;
+  const delivery = await sendPasswordResetEmail({
+    emailService: context.emailService,
+    to: account.email,
+    displayName: account.display_name,
+    resetPath,
+    expiresAt,
+    publicAppUrl: context.publicAppUrl,
+    supportEmail: settings?.contact_email,
+  });
+  recordAudit(
+    db,
+    account.id,
+    `access.password_reset_email_${delivery.status}`,
+    'account',
+    account.id,
+  );
+  return { delivery, resetPath, expiresAt };
 }
 
 function findValidPasswordReset(db, token) {
@@ -771,6 +778,28 @@ async function routeSetupAccessManagement(context) {
       user: setupManagedAccountFromRow(
         db.prepare('SELECT * FROM admin_profiles WHERE id = ?').get(target.id),
       ),
+    });
+  }
+
+  const passwordReset = path.match(new RegExp('^/api/access/users/([^/]+)/password-reset$'));
+  if (method === 'POST' && passwordReset) {
+    const target = db.prepare('SELECT * FROM admin_profiles WHERE id = ?').get(passwordReset[1]);
+    if (!target) throw new ApiError(404, 'NOT_FOUND', 'No existe esa cuenta.');
+    if (target.account_type === 'administrator') {
+      throw new ApiError(422, 'ADMIN_PROTECTED', 'Gestiona administradores desde su apartado.');
+    }
+    if (target.active !== 1) {
+      throw new ApiError(
+        422,
+        'ACCOUNT_REVOKED',
+        'Restaura la cuenta antes de restablecer su contraseña.',
+      );
+    }
+    const { delivery, resetPath, expiresAt } = await issuePasswordReset(context, target);
+    recordAudit(db, session.admin.id, 'access.password_reset_link_created', 'account', target.id);
+    return sendJson(response, 201, {
+      reset: { email: target.email, path: resetPath, expiresAt },
+      emailDelivery: delivery,
     });
   }
 

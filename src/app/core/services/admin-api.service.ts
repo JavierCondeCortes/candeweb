@@ -460,6 +460,13 @@ export class AdminApiService {
     );
   }
 
+  createPasswordReset(id: string) {
+    return this.http.post<{
+      reset: { email: string; path: string; expiresAt: string };
+      emailDelivery: EmailDelivery;
+    }>(`/api/access/users/${encodeURIComponent(id)}/password-reset`, {}, this.options(true));
+  }
+
   deleteProductAccount(id: string) {
     return this.http.delete<void>(
       `/api/access/users/${encodeURIComponent(id)}`,
