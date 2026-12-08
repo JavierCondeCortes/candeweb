@@ -1,5 +1,8 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { catchError, map, of, shareReplay } from 'rxjs';
 import { PublicContentService } from '../../core/services/public-content.service';
 import { About } from './components/about/about';
@@ -31,4 +34,22 @@ export class CandeonatoPage {
     map((settings) => settings.featuredChampionship),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
+  private readonly title = inject(Title);
+  private readonly i18n = inject(I18nService);
+  private readonly featured = toSignal(this.featured$, { initialValue: null });
+
+  constructor() {
+    // El título de la pestaña sigue a la edición destacada (no está fijado a un número).
+    effect(() => {
+      const championship = this.featured();
+      this.i18n.language();
+      if (!championship?.editionNumber) return;
+      this.title.setTitle(
+        this.i18n.translate('candeonato.meta.editionTitle', {
+          number: championship.editionNumber,
+          name: championship.subtitle || championship.name,
+        }),
+      );
+    });
+  }
 }
