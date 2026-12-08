@@ -1,6 +1,7 @@
 {
   "meta": {
-    "title": "Candeonato #8 · New Era Edition | Campeonato de simracing",
+    "title": "Candeonato · Campeonato de simracing | Candemor Racing Team",
+    "editionTitle": "Candeonato #{{number}} · {{name}} | Campeonato de simracing",
     "description": "Candeonato: campeonato de simracing organizado por Candemor Racing Team. Consulta requisitos, normas, calendario e inscríbete a la edición actual.",
     "historyTitle": "Historial del Candeonato · Clasificaciones y carreras",
     "historyDescription": "Historial de ediciones del Candeonato con clasificaciones de pilotos y equipos, resultados por carrera y estadísticas del campeonato de simracing.",
