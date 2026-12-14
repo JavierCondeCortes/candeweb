@@ -42,7 +42,7 @@
     "nodemailer": "^10.0.16",
     "qrcode": "^1.5.4",
     "rxjs": "~7.8.0",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "tslib": "^2.9.1"
   },
   "devDependencies": {
